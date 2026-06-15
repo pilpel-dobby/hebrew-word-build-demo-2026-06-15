@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>מִשְׂחַק הַמִּילִים - מַרְכִּיבִים מִילִים מֵאוֹתִיּוֹת</title>
+  <style>
+    /* CSS Reset and Core Design System */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    :root {
+      /* Playful Candy / Pastel Theme (Light Mode Default) */
+      --bg-gradient: linear-gradient(135deg, #fef9c3, #fdf2f8, #e0f2fe);
+      --card-bg: rgba(255, 255, 255, 0.85);
+      --card-shadow: 0 12px 32px rgba(244, 63, 94, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
+      --text-color: #1e293b;
+      --text-muted: #64748b;
+      --primary-color: #ec4899;
+      --primary-hover: #db2777;
+      --success-color: #10b981;
+      --bubble-shadow: 0 6px 0 #cbd5e1;
+      --bubble-shadow-active: 0 2px 0 #cbd5e1;
+      --bubble-bg-correct: #dcfce7;
+      --bubble-border-correct: #22c55e;
+      --bubble-text-correct: #15803d;
+      
+      /* Level progress bar */
+      --progress-bg: #e2e8f0;
+      --progress-fill: linear-gradient(90deg, #f472b6, #3b82f6);
+      
+      /* Letter bubbles colors list */
+      --color-letter-1: #fed7aa; /* orange */
+      --color-letter-2: #fef08a; /* yellow */
+      --color-letter-3: #bbf7d0; /* green */
+      --color-letter-4: #bfdbfe; /* blue */
+      --color-letter-5: #fbcfe8; /* pink */
+      --color-letter-6: #ddd6fe; /* purple */
+      
+      --slot-dashed-border: #cbd5e1;
+      --slot-bg: rgba(241, 245, 249, 0.6);
+      
+      --transition-speed: 0.3s;
+    }
+
+    /* Dark Mode Theme */
+    [data-theme="dark"] {
+      --bg-gradient: linear-gradient(135deg, #0f172a, #1e1b4b, #311042);
+      --card-bg: rgba(30, 41, 59, 0.7);
+      --card-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      --text-color: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary-color: #f472b6;
+      --primary-hover: #f43f5e;
+      --success-color: #34d399;
+      --bubble-shadow: 0 6px 0 #0f172a;
+      --bubble-shadow-active: 0 2px 0 #0f172a;
+      --bubble-bg-correct: #064e3b;
+      --bubble-border-correct: #10b981;
+      --bubble-text-correct: #a7f3d0;
+      
+      --progress-bg: #334155;
+      --progress-fill: linear-gradient(90deg, #ec4899, #60a5fa);
+      
+      --color-letter-1: #7c2d12;
+      --color-letter-2: #713f12;
+      --color-letter-3: #064e3b;
+      --color-letter-4: #1e3a8a;
+      --color-letter-5: #701a75;
+      --color-letter-6: #4c1d95;
+      
+      --slot-dashed-border: #475569;
+      --slot-bg: rgba(15, 23, 42, 0.4);
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg-gradient);
+      color: var(--text-color);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow-x: hidden;
+      transition: background var(--transition-speed), color var(--transition-speed);
+      touch-action: manipulation;
+    }
+
+    /* Confetti Overlay Canvas */
+    #confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    /* Main Container */
+    .game-container {
+      width: 100%;
+      max-width: 550px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex-grow: 1;
+      justify-content: center;
+    }
+
+    /* Header Bar */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card-bg);
+      backdrop-filter: blur(10px);
+      padding: 12px 18px;
+      border-radius: 20px;
+      box-shadow: var(--card-shadow);
+      transition: background var(--transition-speed);
+    }
+
+    .level-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .level-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--primary-color);
+    }
+
+    .progress-bar-container {
+      width: 120px;
+      height: 10px;
+      background-color: var(--progress-bg);
+      border-radius: 5px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--progress-fill);
+      border-radius: 5px;
+      transition: width 0.4s ease-out;
+    }
+
+    .header-controls {
+      display: flex;
+      gap: 10px;
+    }
+
+    /* Header buttons */
+    .icon-btn {
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      color: var(--text-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      transition: background 0.2s, transform 0.1s;
+      background-color: rgba(0, 0, 0, 0.04);
+    }
+
+    .icon-btn:hover {
+      background-color: rgba(0, 0, 0, 0.08);
+      transform: scale(1.05);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Word Card / Play Board */
+    .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(10px);
+      border-radius: 28px;
+      padding: 24px;
+      box-shadow: var(--card-shadow);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      position: relative;
+      gap: 20px;
+      transition: background var(--transition-speed), transform 0.2s;
+    }
+
+    .emoji-display {
+      font-size: 7.5rem;
+      line-height: 1;
+      margin: 10px 0;
+      animation: float 4s ease-in-out infinite;
+      filter: drop-shadow(0 10px 15px rgba(0, 0, 0, 0.12));
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-10px) rotate(2deg); }
+    }
+
+    .question-prompt {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text-color);
+      margin-bottom: 4px;
+    }
+
+    .level-hint-text {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--success-color);
+      opacity: 0;
+      transform: scale(0.8);
+      transition: opacity 0.3s, transform 0.3s;
+      margin-top: -10px;
+    }
+
+    .level-hint-text.visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Target word letter slots */
+    .slots-container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin: 10px 0;
+      direction: rtl; /* Build word from right to left */
+    }
+
+    .letter-slot {
+      width: 56px;
+      height: 56px;
+      border: 3px dashed var(--slot-dashed-border);
+      border-radius: 16px;
+      background-color: var(--slot-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--text-color);
+      position: relative;
+      transition: border-color 0.2s, background-color 0.2s, transform 0.2s;
+    }
+
+    .letter-slot.filled {
+      border: 3px solid var(--bubble-border-correct);
+      background-color: var(--bubble-bg-correct);
+      color: var(--bubble-text-correct);
+      animation: popIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .letter-slot.hint-visible::before {
+      content: attr(data-letter);
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      opacity: 0.15;
+      position: absolute;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.6); }
+      70% { transform: scale(1.15); }
+      100% { transform: scale(1); }
+    }
+
+    /* Scrambled Pool of Letters */
+    .pool-container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin: 16px 0;
+      padding: 10px 0;
+      min-height: 80px;
+    }
+
+    .letter-bubble {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.9rem;
+      font-weight: 800;
+      color: #1e293b;
+      cursor: pointer;
+      box-shadow: var(--bubble-shadow);
+      transform: translateY(-4px);
+      transition: transform 0.1s, box-shadow 0.1s, opacity 0.3s;
+      outline: none;
+      position: relative;
+    }
+
+    .letter-bubble:hover {
+      transform: translateY(-5px);
+    }
+
+    .letter-bubble:active {
+      transform: translateY(-2px);
+      box-shadow: var(--bubble-shadow-active);
+    }
+
+    .letter-bubble.disabled {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.5);
+    }
+
+    /* Letter Bubble Shaking on Error */
+    .letter-bubble.shake {
+      animation: shake 0.35s ease-in-out;
+      background-color: #fee2e2 !important;
+      border: 2px solid #ef4444;
+      color: #991b1b;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0) translateY(-4px); }
+      20%, 60% { transform: translateX(-6px) translateY(-4px); }
+      40%, 80% { transform: translateX(6px) translateY(-4px); }
+    }
+
+    /* Action bar controls */
+    .action-bar {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      width: 100%;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 14px 20px;
+      border: none;
+      border-radius: 18px;
+      font-size: 1.1rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08);
+      transition: background-color 0.2s, transform 0.1s, opacity 0.2s;
+    }
+
+    .btn-secondary {
+      background-color: var(--card-bg);
+      color: var(--text-color);
+      border: 2px solid var(--slot-dashed-border);
+    }
+
+    .btn-secondary:hover {
+      background-color: rgba(0, 0, 0, 0.04);
+    }
+
+    .btn-primary {
+      background-color: var(--primary-color);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Victory Card / Overlay State */
+    .victory-card {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: var(--card-bg);
+      border-radius: 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.9);
+      transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 10;
+      gap: 16px;
+    }
+
+    .victory-card.active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+
+    .victory-title {
+      font-size: 2.2rem;
+      font-weight: 900;
+      color: var(--success-color);
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+      animation: bounce 1s infinite alternate;
+    }
+
+    .victory-word {
+      font-size: 3rem;
+      font-weight: 900;
+      color: var(--primary-color);
+      margin: 10px 0;
+    }
+
+    @keyframes bounce {
+      from { transform: translateY(0); }
+      to { transform: translateY(-8px); }
+    }
+
+    /* Level Selector Board */
+    .level-selector-toggle {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--primary-color);
+      background: none;
+      border: none;
+      cursor: pointer;
+      text-decoration: underline;
+      margin-top: 10px;
+    }
+
+    .level-select-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      width: 100%;
+      margin: 10px 0;
+    }
+
+    .level-select-btn {
+      aspect-ratio: 1;
+      border-radius: 12px;
+      border: 2px solid var(--slot-dashed-border);
+      background-color: var(--slot-bg);
+      color: var(--text-color);
+      font-weight: 800;
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.2s, transform 0.1s;
+    }
+
+    .level-select-btn.solved {
+      background-color: var(--bubble-bg-correct);
+      border-color: var(--bubble-border-correct);
+      color: var(--bubble-text-correct);
+    }
+
+    .level-select-btn.current {
+      background-color: var(--primary-color);
+      border-color: var(--primary-color);
+      color: white;
+      transform: scale(1.08);
+      box-shadow: 0 4px 10px rgba(236, 72, 153, 0.3);
+    }
+
+    .level-select-btn:hover {
+      transform: scale(1.05);
+    }
+
+    /* Modal dialog */
+    .modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+      padding: 16px;
+    }
+
+    .modal.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-content {
+      background: var(--card-bg);
+      backdrop-filter: blur(15px);
+      width: 100%;
+      max-width: 450px;
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: var(--card-shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .modal-title {
+      font-size: 1.4rem;
+      font-weight: 800;
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 1.5rem;
+      cursor: pointer;
+      color: var(--text-color);
+    }
+
+    /* Playful details */
+    footer {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+    }
+
+    /* Responsiveness adjustments */
+    @media (max-width: 480px) {
+      .emoji-display {
+        font-size: 6rem;
+      }
+      .letter-slot {
+        width: 48px;
+        height: 48px;
+        font-size: 1.5rem;
+      }
+      .letter-bubble {
+        width: 50px;
+        height: 50px;
+        font-size: 1.6rem;
+      }
+      .level-select-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Background Celebration Confetti -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <div class="game-container">
+    
+    <!-- Top Progress and Option Bar -->
+    <header>
+      <div class="level-info">
+        <div class="level-title" id="level-title-display">שלב 1 מתוך 19</div>
+        <div class="progress-bar-container">
+          <div class="progress-bar-fill" id="progress-fill-display"></div>
+        </div>
+      </div>
+      <div class="header-controls">
+        <!-- Sound FX Button -->
+        <button class="icon-btn" id="sound-toggle-btn" aria-label="הפעל/השתק קול">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" id="sound-icon-on">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          </svg>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" id="sound-icon-off" style="display:none;">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+        <!-- Hint Toggle Button -->
+        <button class="icon-btn" id="hint-toggle-btn" aria-label="רמז אותיות">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+        </button>
+        <!-- Light/Dark Mode Button -->
+        <button class="icon-btn" id="theme-toggle-btn" aria-label="שנה מצב תצוגה">
+          <!-- Sun Icon -->
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" id="theme-icon-light">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <!-- Moon Icon -->
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" id="theme-icon-dark" style="display:none;">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Playboard Card -->
+    <main class="card">
+      
+      <!-- Level Solved Victory Screen -->
+      <div class="victory-card" id="victory-card">
+        <div class="victory-title">נָכוֹן מְאוֹד! 🎉</div>
+        <div style="font-size:1.1rem; color:var(--text-muted);">כָּתַבְתָּ אֶת הַמִּילָה:</div>
+        <div class="victory-word" id="victory-word-display">כֶּלֶב</div>
+        <button class="btn btn-primary" id="next-level-btn" style="max-width:250px;">
+          הַמְשֵׁךְ לַשָּׁלָב הַבָּא 👈
+        </button>
+      </div>
+
+      <!-- Emoji Illustration -->
+      <div class="emoji-display" id="emoji-display">🐶</div>
+      
+      <!-- Target/Prompt -->
+      <div class="question-prompt" id="question-display">איך כותבים כֶּלֶב?</div>
+      
+      <!-- Word Target Empty Slots (RTL) -->
+      <div class="slots-container" id="slots-container"></div>
+      
+      <!-- Letters Pool (Scrambled Letters) -->
+      <div class="pool-container" id="pool-container"></div>
+
+    </main>
+
+    <!-- Action Bar / Buttons -->
+    <div class="action-bar">
+      <button class="btn btn-secondary" id="reset-level-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
+        אִתְחוּל שָׁלָב
+      </button>
+      <button class="btn btn-secondary" id="level-board-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>
+        לוּחַ שְׁלָבִים
+      </button>
+    </div>
+
+  </div>
+
+  <!-- Level Select Modal -->
+  <div class="modal" id="levels-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">בְּחִירַת שָׁלָב</div>
+        <button class="modal-close" id="modal-close-btn">&times;</button>
+      </div>
+      <div class="level-select-grid" id="level-select-grid"></div>
+      <button class="btn btn-secondary" id="reset-all-btn" style="margin-top: 10px; color:#ef4444; border-color:rgba(239,68,68,0.2);">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+        אִתְחוּל כָּל הַמִּשְׂחָק
+      </button>
+    </div>
+  </div>
+
+  <!-- Footer Information -->
+  <footer>
+    <div>מִשְׂחַק מִילִים לִילָדִים בְּעִבְרִית</div>
+    <div>נבנה באהבה • ללא פרסומות • פועל גם ללא אינטרנט</div>
+  </footer>
+
+  <script>
+    // Game Levels Data
+    const levels = [
+      { id: 1, emoji: "🐶", name: "כֶּלֶב", letters: ["כ", "ל", "ב"] },
+      { id: 2, emoji: "🐱", name: "חָתוּל", letters: ["ח", "ת", "ו", "ל"] },
+      { id: 3, emoji: "☀️", name: "שֶׁמֶשׁ", letters: ["ש", "מ", "ש"] },
+      { id: 4, emoji: "🏠", name: "בַּיִת", letters: ["ב", "י", "ת"] },
+      { id: 5, emoji: "🌳", name: "עֵץ", letters: ["ע", "ץ"] },
+      { id: 6, emoji: "🌸", name: "פֶּרַח", letters: ["פ", "ר", "ח"] },
+      { id: 7, emoji: "🍎", name: "תַּפּוּחַ", letters: ["ת", "פ", "ו", "ח"] },
+      { id: 8, emoji: "🐟", name: "דָּג", letters: ["ד", "ג"] },
+      { id: 9, emoji: "🐦", name: "צִפּוֹר", letters: ["צ", "פ", "ו", "ר"] },
+      { id: 10, emoji: "💧", name: "מַיִם", letters: ["מ", "י", "ם"] },
+      { id: 11, emoji: "🍌", name: "בָּנָנָה", letters: ["ב", "נ", "נ", "ה"] },
+      { id: 12, emoji: "🚗", name: "מְכוֹנִית", letters: ["מ", "כ", "ו", "נ", "י", "ת"] },
+      { id: 13, emoji: "⚽", name: "כַּדּוּר", letters: ["כ", "ד", "ו", "ר"] },
+      { id: 14, emoji: "🐄", name: "פָּרָה", letters: ["פ", "ר", "ה"] },
+      { id: 15, emoji: "🐘", name: "פִּיל", letters: ["פ", "י", "ל"] },
+      { id: 16, emoji: "🦋", name: "פַּרְפַּר", letters: ["פ", "ר", "פ", "ר"] },
+      { id: 17, emoji: "🌙", name: "יָרֵחַ", letters: ["י", "ר", "ח"] },
+      { id: 18, emoji: "🎈", name: "בַּלּוֹן", letters: ["ב", "ל", "ו", "ן"] },
+      { id: 19, emoji: "🦁", name: "אַרְיֵה", letters: ["א", "ר", "י", "ה"] }
+    ];
+
+    const HEBREW_LETTERS = ["א", "ב", "ג", "ד", "ה", "ו", "ז", "ח", "ט", "י", "כ", "ל", "מ", "נ", "ס", "ע", "פ", "צ", "ק", "ר", "ש", "ת"];
+    
+    // Game State
+    let currentLevelIndex = 0;
+    let solvedLevels = JSON.parse(localStorage.getItem('hebrewGameSolved')) || [];
+    let currentLetterIndex = 0;
+    let scrambledLetters = [];
+    let hintsEnabled = localStorage.getItem('hebrewGameHints') === 'true';
+    let soundEnabled = localStorage.getItem('hebrewGameSound') !== 'false';
+    let darkTheme = localStorage.getItem('hebrewGameTheme') === 'dark';
+    
+    // Audio Context Setup
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        
+        if (type === 'correct') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(650, now + 0.12);
+          
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+          
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        } else if (type === 'incorrect') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const filter = audioCtx.createBiquadFilter();
+          
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.linearRampToValueAtTime(80, now + 0.22);
+          
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(220, now);
+          
+          gain.gain.setValueAtTime(0.35, now);
+          gain.gain.linearRampToValueAtTime(0.01, now + 0.22);
+          
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+          
+          osc.start(now);
+          osc.stop(now + 0.22);
+        } else if (type === 'victory') {
+          // Play C major arpeggio
+          const notes = [261.63, 329.63, 392.00, 523.25];
+          notes.forEach((freq, idx) => {
+            const noteTime = now + idx * 0.08;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, noteTime);
+            osc.frequency.linearRampToValueAtTime(freq + 6, noteTime + 0.16);
+            
+            gain.gain.setValueAtTime(0, noteTime);
+            gain.gain.linearRampToValueAtTime(0.2, noteTime + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, noteTime + 0.4);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(noteTime);
+            osc.stop(noteTime + 0.4);
+          });
+        } else if (type === 'game_win') {
+          // Grand fanfare
+          const chords = [
+            { notes: [349.23, 440.00, 523.25], timeOffset: 0.0, duration: 0.3 },
+            { notes: [392.00, 493.88, 587.33], timeOffset: 0.35, duration: 0.3 },
+            { notes: [261.63, 329.63, 392.00, 523.25], timeOffset: 0.7, duration: 0.8 }
+          ];
+          
+          chords.forEach(chord => {
+            chord.notes.forEach(freq => {
+              const noteTime = now + chord.timeOffset;
+              const osc = audioCtx.createOscillator();
+              const gain = audioCtx.createGain();
+              
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, noteTime);
+              
+              gain.gain.setValueAtTime(0, noteTime);
+              gain.gain.linearRampToValueAtTime(0.12, noteTime + 0.06);
+              gain.gain.exponentialRampToValueAtTime(0.001, noteTime + chord.duration);
+              
+              osc.connect(gain);
+              gain.connect(audioCtx.destination);
+              osc.start(noteTime);
+              osc.stop(noteTime + chord.duration);
+            });
+          });
+        }
+      } catch (e) {
+        console.error("Audio playback error:", e);
+      }
+    }
+
+    // Confetti Engine
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    let animationId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    class Particle {
+      constructor() {
+        this.x = Math.random() * canvas.width;
+        this.y = Math.random() * -canvas.height - 20;
+        this.size = Math.random() * 8 + 7;
+        this.color = `hsl(${Math.random() * 360}, 95%, 65%)`;
+        this.speedY = Math.random() * 3.5 + 2.5;
+        this.speedX = Math.random() * 2.5 - 1.25;
+        this.rotation = Math.random() * 360;
+        this.rotationSpeed = Math.random() * 4 - 2;
+        this.shape = Math.random() > 0.55 ? 'circle' : 'square';
+      }
+
+      update() {
+        this.y += this.speedY;
+        this.x += this.speedX;
+        this.rotation += this.rotationSpeed;
+      }
+
+      draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate((this.rotation * Math.PI) / 180);
+        ctx.fillStyle = this.color;
+        if (this.shape === 'circle') {
+          ctx.beginPath();
+          ctx.arc(0, 0, this.size / 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillRect(-this.size / 2, -this.size / 2, this.size, this.size);
+        }
+        ctx.restore();
+      }
+    }
+
+    function startConfetti() {
+      resizeCanvas();
+      particles = [];
+      for (let i = 0; i < 160; i++) {
+        particles.push(new Particle());
+      }
+      if (animationId) cancelAnimationFrame(animationId);
+      animateConfetti();
+    }
+
+    function animateConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let active = false;
+      particles.forEach(p => {
+        p.update();
+        p.draw();
+        if (p.y < canvas.height) {
+          active = true;
+        }
+      });
+      if (active) {
+        animationId = requestAnimationFrame(animateConfetti);
+      } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    // DOM Elements Cache
+    const el = {
+      levelTitle: document.getElementById('level-title-display'),
+      progressFill: document.getElementById('progress-fill-display'),
+      emoji: document.getElementById('emoji-display'),
+      question: document.getElementById('question-display'),
+      slotsContainer: document.getElementById('slots-container'),
+      poolContainer: document.getElementById('pool-container'),
+      victoryCard: document.getElementById('victory-card'),
+      victoryWord: document.getElementById('victory-word-display'),
+      nextLevelBtn: document.getElementById('next-level-btn'),
+      resetLevelBtn: document.getElementById('reset-level-btn'),
+      levelBoardBtn: document.getElementById('level-board-btn'),
+      levelsModal: document.getElementById('levels-modal'),
+      modalCloseBtn: document.getElementById('modal-close-btn'),
+      levelSelectGrid: document.getElementById('level-select-grid'),
+      resetAllBtn: document.getElementById('reset-all-btn'),
+      soundToggleBtn: document.getElementById('sound-toggle-btn'),
+      soundIconOn: document.getElementById('sound-icon-on'),
+      soundIconOff: document.getElementById('sound-icon-off'),
+      hintToggleBtn: document.getElementById('hint-toggle-btn'),
+      themeToggleBtn: document.getElementById('theme-toggle-btn'),
+      themeIconLight: document.getElementById('theme-icon-light'),
+      themeIconDark: document.getElementById('theme-icon-dark')
+    };
+
+    // Helper functions
+    function shuffleArray(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+      return array;
+    }
+
+    // Set styling state
+    function updateTheme() {
+      if (darkTheme) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        el.themeIconLight.style.display = 'none';
+        el.themeIconDark.style.display = 'block';
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+        el.themeIconLight.style.display = 'block';
+        el.themeIconDark.style.display = 'none';
+      }
+    }
+
+    function updateSoundUI() {
+      if (soundEnabled) {
+        el.soundIconOn.style.display = 'block';
+        el.soundIconOff.style.display = 'none';
+      } else {
+        el.soundIconOn.style.display = 'none';
+        el.soundIconOff.style.display = 'block';
+      }
+    }
+
+    function updateHintUI() {
+      if (hintsEnabled) {
+        el.hintToggleBtn.style.backgroundColor = 'rgba(236, 72, 153, 0.15)';
+        el.hintToggleBtn.style.color = 'var(--primary-color)';
+      } else {
+        el.hintToggleBtn.style.backgroundColor = 'rgba(0, 0, 0, 0.04)';
+        el.hintToggleBtn.style.color = 'var(--text-color)';
+      }
+    }
+
+    // Initialize/Load Game Level
+    function loadLevel(levelIdx) {
+      if (levelIdx < 0 || levelIdx >= levels.length) {
+        levelIdx = 0;
+      }
+      currentLevelIndex = levelIdx;
+      localStorage.setItem('hebrewGameCurrentIndex', currentLevelIndex);
+      
+      const currentLevel = levels[currentLevelIndex];
+      currentLetterIndex = 0;
+
+      // Update basic headers
+      el.levelTitle.textContent = `שלב ${currentLevel.id} מתוך ${levels.length}`;
+      const progressPercent = (currentLevelIndex / levels.length) * 100;
+      el.progressFill.style.width = `${progressPercent}%`;
+
+      // Update main board
+      el.emoji.textContent = currentLevel.emoji;
+      el.question.textContent = `איך כותבים ${currentLevel.name}?`;
+      
+      // Hide Victory Screen
+      el.victoryCard.classList.remove('active');
+
+      // Build target empty letter slots
+      el.slotsContainer.innerHTML = '';
+      currentLevel.letters.forEach((letter) => {
+        const slot = document.createElement('div');
+        slot.className = 'letter-slot';
+        slot.setAttribute('data-letter', letter);
+        if (hintsEnabled) {
+          slot.classList.add('hint-visible');
+        }
+        el.slotsContainer.appendChild(slot);
+      });
+
+      // Prepare Scrambled Letters Pool with Distractors
+      const correctLetters = [...currentLevel.letters];
+      
+      // Determine distractor count
+      const distractorCount = correctLetters.length < 4 ? 3 : 2;
+      const distractors = [];
+      
+      // Select random Hebrew letters not in word
+      while (distractors.length < distractorCount) {
+        const randomChar = HEBREW_LETTERS[Math.floor(Math.random() * HEBREW_LETTERS.length)];
+        if (!correctLetters.includes(randomChar) && !distractors.includes(randomChar)) {
+          distractors.push(randomChar);
+        }
+      }
+
+      const rawPool = correctLetters.map(char => ({ char, isCorrect: true }))
+        .concat(distractors.map(char => ({ char, isCorrect: false })));
+
+      scrambledLetters = shuffleArray(rawPool).map((item, idx) => ({
+        id: idx,
+        char: item.char,
+        isUsed: false
+      }));
+
+      // Render pool letters
+      renderLettersPool();
+    }
+
+    function renderLettersPool() {
+      el.poolContainer.innerHTML = '';
+      scrambledLetters.forEach((item) => {
+        const bubble = document.createElement('button');
+        bubble.className = 'letter-bubble';
+        bubble.textContent = item.char;
+        
+        // Distribute pastel bubble colors based on character code
+        const colorIdx = (item.char.charCodeAt(0) % 6) + 1;
+        bubble.style.backgroundColor = `var(--color-letter-${colorIdx})`;
+        
+        if (item.isUsed) {
+          bubble.classList.add('disabled');
+        }
+
+        // Tap/Click handler
+        bubble.addEventListener('click', () => {
+          if (item.isUsed) return;
+          handleLetterTap(item, bubble);
+        });
+
+        // Touch event to prevent delays
+        bubble.addEventListener('touchstart', (e) => {
+          initAudio(); // Warm audio context on first user action
+        }, { passive: true });
+
+        el.poolContainer.appendChild(bubble);
+      });
+    }
+
+    // Handles Letter Bubble Tap
+    function handleLetterTap(item, element) {
+      const currentLevel = levels[currentLevelIndex];
+      const expectedLetter = currentLevel.letters[currentLetterIndex];
+
+      if (item.char === expectedLetter) {
+        // Correct tap!
+        playSound('correct');
+        
+        // Mark as used
+        item.isUsed = true;
+        element.classList.add('disabled');
+
+        // Fill slot
+        const slots = el.slotsContainer.querySelectorAll('.letter-slot');
+        const activeSlot = slots[currentLetterIndex];
+        activeSlot.textContent = item.char;
+        activeSlot.classList.remove('hint-visible');
+        activeSlot.classList.add('filled');
+
+        currentLetterIndex++;
+
+        // Check if level completed
+        if (currentLetterIndex === currentLevel.letters.length) {
+          handleLevelComplete();
+        }
+      } else {
+        // Incorrect tap!
+        playSound('incorrect');
+        element.classList.add('shake');
+        
+        // Remove shake class after animation runs
+        setTimeout(() => {
+          element.classList.remove('shake');
+        }, 360);
+      }
+    }
+
+    // Celebration and Progression on Complete
+    function handleLevelComplete() {
+      // Save progress
+      const levelId = levels[currentLevelIndex].id;
+      if (!solvedLevels.includes(levelId)) {
+        solvedLevels.push(levelId);
+        localStorage.setItem('hebrewGameSolved', JSON.stringify(solvedLevels));
+      }
+
+      // Check if all levels completed
+      const allDone = solvedLevels.length === levels.length;
+      
+      if (allDone) {
+        playSound('game_win');
+      } else {
+        playSound('victory');
+      }
+      
+      startConfetti();
+
+      // Show level complete screen inside the playboard
+      setTimeout(() => {
+        el.victoryWord.textContent = levels[currentLevelIndex].name;
+        
+        if (allDone) {
+          el.victoryCard.querySelector('.victory-title').textContent = "כָּל הַכָּבוֹד! 🎉";
+          el.nextLevelBtn.textContent = "שַׂחֵק שׁוּב מֵהַתְחָלָה 🔄";
+        } else {
+          el.victoryCard.querySelector('.victory-title').textContent = "נָכוֹן מְאוֹד! 🎉";
+          el.nextLevelBtn.textContent = "הַמְשֵׁךְ לַשָּׁלָב הַבָּא 👈";
+        }
+        
+        el.victoryCard.classList.add('active');
+      }, 500);
+    }
+
+    function resetLevel() {
+      loadLevel(currentLevelIndex);
+      playSound('correct');
+    }
+
+    // Modal Grid rendering
+    function renderLevelSelector() {
+      el.levelSelectGrid.innerHTML = '';
+      levels.forEach((level, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'level-select-btn';
+        btn.textContent = level.id;
+        
+        if (idx === currentLevelIndex) {
+          btn.classList.add('current');
+        } else if (solvedLevels.includes(level.id)) {
+          btn.classList.add('solved');
+        }
+
+        btn.addEventListener('click', () => {
+          loadLevel(idx);
+          el.levelsModal.classList.remove('active');
+        });
+
+        el.levelSelectGrid.appendChild(btn);
+      });
+    }
+
+    // Event Listeners Configuration
+    el.nextLevelBtn.addEventListener('click', () => {
+      if (solvedLevels.length === levels.length) {
+        // Reset everything
+        solvedLevels = [];
+        localStorage.setItem('hebrewGameSolved', JSON.stringify(solvedLevels));
+        loadLevel(0);
+      } else {
+        // Move to next unsolved level or just next increment
+        let nextIdx = (currentLevelIndex + 1) % levels.length;
+        loadLevel(nextIdx);
+      }
+    });
+
+    el.resetLevelBtn.addEventListener('click', resetLevel);
+
+    el.levelBoardBtn.addEventListener('click', () => {
+      renderLevelSelector();
+      el.levelsModal.classList.add('active');
+    });
+
+    el.modalCloseBtn.addEventListener('click', () => {
+      el.levelsModal.classList.remove('active');
+    });
+
+    el.levelsModal.addEventListener('click', (e) => {
+      if (e.target === el.levelsModal) {
+        el.levelsModal.classList.remove('active');
+      }
+    });
+
+    el.resetAllBtn.addEventListener('click', () => {
+      if (confirm('האם אתה בטוח שברצונך לאתחל את כל התקדמות המשחק מחדש?')) {
+        solvedLevels = [];
+        localStorage.setItem('hebrewGameSolved', JSON.stringify(solvedLevels));
+        el.levelsModal.classList.remove('active');
+        loadLevel(0);
+      }
+    });
+
+    el.soundToggleBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      localStorage.setItem('hebrewGameSound', soundEnabled);
+      updateSoundUI();
+      if (soundEnabled) {
+        initAudio();
+        playSound('correct');
+      }
+    });
+
+    el.hintToggleBtn.addEventListener('click', () => {
+      hintsEnabled = !hintsEnabled;
+      localStorage.setItem('hebrewGameHints', hintsEnabled);
+      updateHintUI();
+      
+      // Live reload slots on current level to apply hints
+      const slots = el.slotsContainer.querySelectorAll('.letter-slot');
+      slots.forEach((slot, idx) => {
+        if (!slot.classList.contains('filled')) {
+          if (hintsEnabled) {
+            slot.classList.add('hint-visible');
+          } else {
+            slot.classList.remove('hint-visible');
+          }
+        }
+      });
+    });
+
+    el.themeToggleBtn.addEventListener('click', () => {
+      darkTheme = !darkTheme;
+      localStorage.setItem('hebrewGameTheme', darkTheme ? 'dark' : 'light');
+      updateTheme();
+    });
+
+    // Touch and sound initializer
+    window.addEventListener('click', () => {
+      initAudio();
+    }, { once: true });
+
+    window.addEventListener('touchstart', () => {
+      initAudio();
+    }, { once: true });
+
+    // Initial Setup
+    function init() {
+      // Load saved index if exists
+      const savedIndex = localStorage.getItem('hebrewGameCurrentIndex');
+      if (savedIndex !== null) {
+        currentLevelIndex = parseInt(savedIndex, 10);
+      }
+      
+      updateTheme();
+      updateSoundUI();
+      updateHintUI();
+      loadLevel(currentLevelIndex);
+    }
+
+    init();
+  </script>
+</body>
+</html>
